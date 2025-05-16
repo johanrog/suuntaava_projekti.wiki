@@ -19,6 +19,8 @@ InfluxDB-tietokantaan kirjoittaminen tapahtuu [influxdb2](https://crates.io/crat
 
 HTTP-palvelinkirjastona käytin [hyperiä](https://crates.io/crates/hyper). Käytin tahallani hieman vanhempaa versiota, koska influxdb2-kirjastolla oli se riippuvuutena ja tällä tavoin vältyin sisällyttämästä kahta eri versiota.
 
+JSON-datan deserialisointiin käytettiin [serde](https://crates.io/crates/serde) ja [serde-json](https://crates.io/crates/serde_json)-kirjastoja ja async-runtimena [tokio](https://crates.io/crates/tokio)-kirjastoa.
+
 Sovelluksen vaatimat tiedot määritellään config.json-tiedostossa, joka on seuraavan muotoinen:
 ```json
 {
@@ -101,6 +103,8 @@ Sovelluksen ajonaikaisia lokeja voi tarkastella komennolla
 ```
 doctl apps logs suuntaava-projekti --tail 10
 ```
+![Run time log](https://github.com/user-attachments/assets/a500866b-ab0c-4fd8-af1c-406564f24161)
+
 Sovelluksen voi tuhota komennolla `doctl apps delete \<app id\>` ja luoda uuden komennolla `doctl apps create`, jolle voi antaa sovelluksen määritelmän YAML-tiedostona.
 
 ## Yhteenveto
