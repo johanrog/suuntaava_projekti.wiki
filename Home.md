@@ -4,9 +4,11 @@ Tehtävissä 4 ja 5 oli tarkoitus tehdä sovellus joka syöttää mittausdataa t
 
 ## Johdanto
 
-Sovellus kirjoittaa mqtt-dataa InfluxDB-tietokantaan. Lisäksi se sisältää pienen http-palvelimen, joka ilmoittaa tietokanta-kirjoituksen statuksen (päällä tai pois), linkin Grafanan dashboardiin ja näyttää viimeisimmän vastaanotetun mittauksen tiedot. Tietokantaan kirjoituksen voi estää tai sallia HTTP POST-pyynnöllä. Sovelluksen tarvitsemat tiedot kuten mqtt-brokerin URL, tietokannan URL ja API-token jne. määritellään config.json tiedostossa, jota ilman sovellus ei toimi.
+Tein Rust-sovelluksen joka kirjoittaa mqtt-dataa InfluxDB-tietokantaan. Lisäksi se sisältää pienen HTTP-palvelimen, joka ilmoittaa tietokanta-kirjoituksen statuksen (päällä tai pois), linkin Grafanan dashboardiin ja näyttää viimeisimmän vastaanotetun mittauksen tiedot. Tietokantaan kirjoituksen voi estää tai sallia HTTP POST-pyynnöllä. Sovelluksen tarvitsemat tiedot kuten mqtt-brokerin URL, tietokannan URL ja API-token jne. määritellään config.json tiedostossa, jota ilman sovellus ei toimi. Kuvakaappaus sovelluksen tuottamasta HTTP-dokumentista:
 
-Tein sovelluksen Rust-kielellä, koska olen opetellut sitä omalla ajallani ja ajattelin että voisin hieman tutustua async-Rustiin. Käytin DigitalOceania alustana koska halusin opintojakson jälkeen testata jotain alustaa omiin projekteihini, ja DigitalOceanilta sai jonkin verran ilmaista käyttöaikaa. 
+![Kuvakaappaus sovelluksen tuottamasta sivusta](https://github.com/user-attachments/assets/4aef17e7-7b0e-40b1-9f9a-772ddcc1264f)
+
+Tein sovelluksen Rust-kielellä, koska olen opetellut sitä omalla ajallani ja ajattelin että voisin hieman tutustua async-Rustiin. Käytin DigitalOceania PaaS-alustana koska halusin opintojakson jälkeen testata jotain alustaa omiin projekteihini, ja DigitalOceanilta sai jonkin verran ilmaista käyttöaikaa. 
 
 
 ## Sovellus
@@ -82,7 +84,39 @@ Testasin ensiksi että Dockerfile ja sen tuottama image toimivat omalla koneella
 
 ## Platform-as-a-Service
 
-DigitalOceanin App Platformin käyttöönotto sujui helposti. Tilin luomisen jälkeen määriteltiin GitHub-tili ja -arkisto jota halutaan seurata, alustan tehokkuus (tässä tapauksessa pienin mahdollinen, 1 jaettu suoritin, 512 Mt muistia) ja dockerin tarvitsemat muuttujat. Sovelluksen voi myös määritellä YAML-tiedostona, tässä tapauksessa asetukset tehtiin kuitenkin DigitalOceanin verkkosivujen kautta.
+DigitalOceanin App Platformin käyttöönotto sujui helposti. Tilin luomisen jälkeen määriteltiin GitHub-tili ja -arkisto jota halutaan seurata, alustan tehokkuus (tässä tapauksessa pienin mahdollinen, 1 jaettu suoritin, 512 Mt muistia) ja dockerin tarvitsemat muuttujat. Sovelluksen voi myös määritellä YAML-tiedostona, tässä tapauksessa asetukset tehtiin kuitenkin DigitalOceanin verkkosivujen kautta. Sovelluksen määritelmä (CONFIG_JSON_KEY poistettu):
+
+```yaml
+alerts:
+- rule: DEPLOYMENT_FAILED
+- rule: DOMAIN_FAILED
+envs:
+- key: CONFIG_JSON_KEY
+  scope: RUN_AND_BUILD_TIME
+  value: ****
+features:
+- buildpack-stack=ubuntu-22
+ingress:
+  rules:
+  - component:
+      name: suuntaava-projekti
+    match:
+      path:
+        prefix: /
+name: suuntaava-projekti
+region: ams
+services:
+- dockerfile_path: /Dockerfile
+  github:
+    branch: main
+    deploy_on_push: true
+    repo: johanrog/suuntaava_projekti
+  http_port: 8080
+  instance_count: 1
+  instance_size_slug: apps-s-1vcpu-0.5gb
+  name: suuntaava-projekti
+  source_dir: /
+```
 
 Käynnistetyn sovelluksen voi tarvittaessa uudelleenkäynnistää, jos se esim. on kaatunut tai muuten joutunut toimimattomaan tilaan. Sovelluksen voi myös arkistoida, jolloin se poistetaan käytöstä ja sovelluksen URL:ssa näytetään sivu jonka asetuksissa voi määritellä. Sovelluksen voi tietysti myös poistaa kokonaan.
 
@@ -113,6 +147,6 @@ Rustin käyttö mqtt-viestien välittämiseen tietokantaan sujui kohtalaisen hel
 
 Parannettavaa sovelluksessani olisi paljon, erityisesti liittyen erilaisista verkkovirheistä selviytymiseen ja tietoturvaan. Oikeaa käyttöä ajatellen tietokantaan kirjoituksen estäminen POST-pyynnöllä on ihan kätevää, mutta GET-pyyntöihin vastaaminen http-dokumentilla on ehkä hieman turhaa. Toisaalta sovelluksen tilan tarkastaminen ilman palvelutarjoajan sivuille kirjautumista on ihan kätevää. Voisi myös olla kätevää jos esim. brokerin topicia tai tietokannan taulukkoa voisi vaihtaa etänä POST-pyynnöllä.
 
-Integraatiotestauksen lisääminen Rust-projektiin on periaatteessa helppoa. Projektiin tehdään tests-hakemisto, johon lisätään tiedosto joka sisältää halutut testi-funktiot, ja ajetaan `cargo test`. Tässä projektissa testaamista hankaloittaa se että olisi hyvä ajaa omaa mqtt-brokeria, jotta voisi testata erilaisia virhetilanteita.
+Integraatiotestauksen lisääminen Rust-projektiin on periaatteessa [helppoa](https://doc.rust-lang.org/rust-by-example/testing/integration_testing.html). Projektiin tehdään tests-hakemisto, johon lisätään tiedosto joka sisältää halutut testi-funktiot, ja ajetaan `cargo test`. Tässä projektissa testaamista hankaloittaa se että olisi hyvä ajaa omaa mqtt-brokeria, jotta voisi testata erilaisia virhetilanteita.
 
 Dockerin käyttö sujui loppujen lopuksi aika sujuvasti, kuvittelin aloittaessani että se vaatisi enemmän virittelyä. Build argumentin määrittely base64-muodossa DigitalOceanissa aiheutti hieman päänvaivaa, jostain syystä siihen tuli ylmääräisiä rivinvaihtoja, mistä syystä base64-dekoodaus ei toiminut. Echoamalla build argumentin Dockerfilessa huomasin kuitenkin virheen nopeasti.
